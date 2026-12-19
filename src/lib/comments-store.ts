@@ -4,6 +4,7 @@ import path from "node:path";
 import { get as getBlob, put as putBlob } from "@vercel/blob";
 import { Redis } from "@upstash/redis";
 import { INITIAL_COMMENTS } from "@/data/media";
+import { getCloudflareCmsKv } from "@/lib/cloudflare-kv";
 import { buildOrganicCommentsForArticle } from "@/lib/organic-seed";
 import { Article, ArticleComment } from "@/types/news";
 
@@ -71,6 +72,22 @@ function getStore(): ArticleComment[] {
 }
 
 export async function syncCommentsFromCloud(): Promise<ArticleComment[]> {
+  const cfKv = await getCloudflareCmsKv();
+  if (cfKv) {
+    try {
+      const remote = await cfKv.get(COMMENTS_REDIS_KEY, "json");
+      if (Array.isArray(remote)) {
+        globalThis.__nginfoyukComments = remote as ArticleComment[];
+        return globalThis.__nginfoyukComments;
+      }
+      const seed = getStore();
+      await cfKv.put(COMMENTS_REDIS_KEY, JSON.stringify(seed));
+      return seed;
+    } catch {
+      return getStore();
+    }
+  }
+
   const redis = getCommentsRedis();
   if (redis) {
     try {
@@ -123,6 +140,11 @@ export async function syncCommentsFromCloud(): Promise<ArticleComment[]> {
 
 export async function persistCommentsToCloud(): Promise<void> {
   const list = getStore();
+  const cfKv = await getCloudflareCmsKv();
+  if (cfKv) {
+    await cfKv.put(COMMENTS_REDIS_KEY, JSON.stringify(list));
+    return;
+  }
   const redis = getCommentsRedis();
   if (redis) {
     await redis.set(COMMENTS_REDIS_KEY, list);

@@ -23,6 +23,7 @@ import {
   TRAFFIC_INCIDENTS,
 } from "@/data/widgets";
 import { DEFAULT_AD_CONFIG, DEFAULT_SITE_CONFIG } from "@/lib/cms-defaults";
+import { getCloudflareCmsKv, isCloudflareCmsKvDetected } from "@/lib/cloudflare-kv";
 import { generateOrganicMetrics } from "@/lib/organic-seed";
 import {
   AdAndBannerConfig,
@@ -116,14 +117,19 @@ function isBlobConfigured(): boolean {
   return Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
 }
 
-export function getCloudCmsProvider(): "Upstash Redis" | "Vercel Blob" | "Local File (.data)" {
+export function getCloudCmsProvider():
+  | "Cloudflare KV"
+  | "Upstash Redis"
+  | "Vercel Blob"
+  | "Local File (.data)" {
+  if (isCloudflareCmsKvDetected()) return "Cloudflare KV";
   if (getRedisCredentials() !== null) return "Upstash Redis";
   if (isBlobConfigured()) return "Vercel Blob";
   return "Local File (.data)";
 }
 
 export function isCloudCmsConfigured(): boolean {
-  return getRedisCredentials() !== null || isBlobConfigured();
+  return isCloudflareCmsKvDetected() || getRedisCredentials() !== null || isBlobConfigured();
 }
 
 function getRedisClient(): Redis | null {
@@ -238,6 +244,27 @@ export function hydrateMemoryCmsSnapshot(snapshot: CmsSnapshot): void {
  * seeding cloud storage from local/default data on first run.
  */
 export async function syncCmsFromCloud(): Promise<CmsSnapshot> {
+  const cfKv = await getCloudflareCmsKv();
+  if (cfKv) {
+    try {
+      const remote = (await cfKv.get(CMS_REDIS_KEY, "json")) as Partial<CmsSnapshot> | null;
+      if (remote && typeof remote === "object") {
+        const needsMigration = !remote.organicSeedV3 || !remote.eventChannelV1;
+        const normalized = normalizeSnapshot(remote);
+        globalThis.__nginfoyukCmsStore = normalized;
+        if (needsMigration) {
+          await cfKv.put(CMS_REDIS_KEY, JSON.stringify(normalized));
+        }
+        return normalized;
+      }
+      const seed = getCmsSnapshot();
+      await cfKv.put(CMS_REDIS_KEY, JSON.stringify(seed));
+      return seed;
+    } catch {
+      return getCmsSnapshot();
+    }
+  }
+
   const redis = getRedisClient();
   if (redis) {
     try {
@@ -305,8 +332,13 @@ export async function syncCmsFromCloud(): Promise<CmsSnapshot> {
  * Persists the current in-memory CMS snapshot to Upstash Redis or Vercel Blob when configured.
  */
 export async function persistCmsToCloud(): Promise<void> {
-  const redis = getRedisClient();
   const store = getCmsSnapshot();
+  const cfKv = await getCloudflareCmsKv();
+  if (cfKv) {
+    await cfKv.put(CMS_REDIS_KEY, JSON.stringify(store));
+    return;
+  }
+  const redis = getRedisClient();
   if (redis) {
     await redis.set(CMS_REDIS_KEY, store);
     return;

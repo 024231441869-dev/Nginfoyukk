@@ -14,6 +14,7 @@ export default defineConfig({
     env: {
       ASSETS: bindings.assets(),
       VINEXT_KV_CACHE: bindings.kv({ id: "02fa7ae2d23d443894dc0b25ec4a4146" }),
+      CMS_KV: bindings.kv({ id: "e709da742d2c4c418832d4f495205e56" }),
     },
   }),
 });

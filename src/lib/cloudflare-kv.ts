@@ -1,0 +1,32 @@
+export interface CloudflareKvNamespace {
+  get(key: string, type: "json"): Promise<unknown>;
+  put(key: string, value: string): Promise<void>;
+}
+
+declare global {
+  var __nginfoyukCmsKvDetected: boolean | undefined;
+}
+
+/**
+ * Resolves the Cloudflare Workers `CMS_KV` binding when running in workerd,
+ * returning `null` in local Node.js / Next.js dev environments.
+ */
+export async function getCloudflareCmsKv(): Promise<CloudflareKvNamespace | null> {
+  try {
+    const specifier = "cloudflare:workers";
+    const mod = (await import(/* @vite-ignore */ specifier)) as {
+      env?: { CMS_KV?: CloudflareKvNamespace };
+    };
+    const kv = mod?.env?.CMS_KV ?? null;
+    if (kv) {
+      globalThis.__nginfoyukCmsKvDetected = true;
+    }
+    return kv;
+  } catch {
+    return null;
+  }
+}
+
+export function isCloudflareCmsKvDetected(): boolean {
+  return Boolean(globalThis.__nginfoyukCmsKvDetected);
+}
