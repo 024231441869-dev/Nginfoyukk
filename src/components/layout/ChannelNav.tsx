@@ -136,40 +136,6 @@ export function HeaderAndNav() {
         </div>
       </nav>
 
-      {activeChannel ? (
-        <div
-          className="w-full bg-masthead-2 text-masthead-ink"
-          style={{ borderBottom: `3px solid ${activeChannel.accentColor}` }}
-        >
-          <div className="warta-container flex h-[38px] items-center gap-4 overflow-x-auto no-scrollbar text-xs">
-            <Link
-              href={activeChannel.href}
-              className="shrink-0 font-bold text-masthead-ink whitespace-nowrap hover:text-accent-2"
-            >
-              {activeChannel.name}
-            </Link>
-            <span className="h-3.5 w-px bg-masthead-rule shrink-0" aria-hidden="true" />
-            <div className="flex items-center gap-3 shrink-0">
-              {activeChannel.subChannels.map((sub) => (
-                <Link
-                  key={sub.label}
-                  href={sub.href}
-                  className="text-masthead-ink hover:text-accent-2 whitespace-nowrap"
-                >
-                  {sub.label}
-                </Link>
-              ))}
-              <Link
-                href={`/indeks?site=${activeChannel.slug}`}
-                className="text-masthead-muted hover:text-masthead-ink whitespace-nowrap"
-              >
-                Indeks {activeChannel.name}
-              </Link>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
       {mobileMenuOpen ? (
         <div className="border-b border-masthead-rule bg-masthead-2 p-4 text-masthead-ink lg:hidden">
           <div className="warta-container grid grid-cols-2 gap-2 text-xs font-bold">
