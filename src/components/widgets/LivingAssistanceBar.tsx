@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -59,32 +59,66 @@ function renderWeatherIcon(icon: CityLivingData["weatherIcon"]) {
 
 export function LivingAssistanceBar({
   initialCity,
-  cities,
-  gold,
-  matches,
-  incidents,
+  cities: initialCities,
+  gold: initialGold,
+  matches: initialMatches,
+  incidents: initialIncidents,
 }: LivingAssistanceBarProps) {
   const [city, setCity] = useState<CityLivingData>(initialCity);
+  const [cities, setCities] = useState<CityLivingData[]>(initialCities);
+  const [gold, setGold] = useState<GoldTickerData>(initialGold);
+  const [matches, setMatches] = useState<LiveMatchData[]>(initialMatches);
+  const [incidents, setIncidents] = useState<TrafficIncident[]>(initialIncidents);
+  const [liveTimeLabel, setLiveTimeLabel] = useState<string | null>(null);
   const [matchIdx, setMatchIdx] = useState(0);
   const [incidentIdx, setIncidentIdx] = useState(0);
   const [page, setPage] = useState(0);
   const [loadingCity, setLoadingCity] = useState(false);
 
+  const fetchRealtimeCity = useCallback(async (slug: string, showSpinner = false) => {
+    if (showSpinner) setLoadingCity(true);
+    try {
+      const res = await fetch(`/api/living-assistance?city=${encodeURIComponent(slug)}`, {
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          city: CityLivingData;
+          cities?: CityLivingData[];
+          gold?: GoldTickerData;
+          matches?: LiveMatchData[];
+          incidents?: TrafficIncident[];
+          realtimeUpdatedAt?: string;
+        };
+        setCity(data.city);
+        if (Array.isArray(data.cities) && data.cities.length > 0) setCities(data.cities);
+        if (data.gold) setGold(data.gold);
+        if (Array.isArray(data.matches) && data.matches.length > 0) setMatches(data.matches);
+        if (Array.isArray(data.incidents) && data.incidents.length > 0) {
+          setIncidents(data.incidents);
+        }
+        if (data.realtimeUpdatedAt) setLiveTimeLabel(data.realtimeUpdatedAt);
+      }
+    } catch {
+      // keep existing values
+    } finally {
+      if (showSpinner) setLoadingCity(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchRealtimeCity(city.slug, false);
+    const interval = setInterval(() => {
+      fetchRealtimeCity(city.slug, false);
+    }, 60_000);
+    return () => clearInterval(interval);
+  }, [city.slug, fetchRealtimeCity]);
+
   const handleSelectCity = async (slug: string) => {
     const localMatch = cities.find((c) => c.slug === slug);
     if (localMatch) setCity(localMatch);
-    setLoadingCity(true);
-    try {
-      const res = await fetch(`/api/living-assistance?city=${encodeURIComponent(slug)}`);
-      if (res.ok) {
-        const data = (await res.json()) as { city: CityLivingData };
-        setCity(data.city);
-      }
-    } catch {
-      // keep optimistic localMatch
-    } finally {
-      setLoadingCity(false);
-    }
+    setIncidentIdx(0);
+    await fetchRealtimeCity(slug, true);
   };
 
   const activeMatch = matches[matchIdx % matches.length];
@@ -103,8 +137,14 @@ export function LivingAssistanceBar({
         <div className="flex items-center gap-2">
           <Compass className="h-4 w-4 text-field-ink" aria-hidden="true" />
           <span className="text-xs font-bold">Living Assistance</span>
+          <span className="inline-flex items-center gap-1 rounded-ui bg-video px-1.5 py-0.5 text-[10px] font-bold text-video-ink">
+            <span className="h-1.5 w-1.5 rounded-full bg-current animate-pulse" aria-hidden="true" />
+            <span>LIVE</span>
+          </span>
           <span className="hidden text-xs text-masthead-ink/90 sm:inline">
-            Panduan harian kota Anda
+            {liveTimeLabel
+              ? `Real-time • ${liveTimeLabel} WIB`
+              : "Panduan harian kota Anda"}
           </span>
         </div>
 
@@ -164,8 +204,20 @@ export function LivingAssistanceBar({
               </div>
               <div className="my-1">
                 <span className="block num text-sm font-bold text-ink">{gold.pricePerGramLabel}</span>
-                <span className="block num text-xs font-medium text-gold-up">
-                  Naik {gold.changeLabel}
+                <span
+                  className={`block num text-xs font-medium ${
+                    gold.direction === "down"
+                      ? "text-mark"
+                      : gold.direction === "flat"
+                        ? "text-muted"
+                        : "text-gold-up"
+                  }`}
+                >
+                  {gold.direction === "down"
+                    ? `Turun ${gold.changeLabel}`
+                    : gold.direction === "flat"
+                      ? "Stabil"
+                      : `Naik ${gold.changeLabel}`}
                 </span>
               </div>
               <span className="text-xs text-muted">{gold.brand}</span>
@@ -268,9 +320,20 @@ export function LivingAssistanceBar({
                 </span>
                 <span className="text-xs text-muted whitespace-nowrap">{activeIncident.timeLabel}</span>
               </div>
-              <span className="my-1 block text-xs font-medium leading-snug text-ink">
-                {truncateText(activeIncident.title, 76)}
-              </span>
+              {activeIncident.url ? (
+                <a
+                  href={activeIncident.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="my-1 block text-xs font-medium leading-snug text-ink hover:text-accent hover:underline"
+                >
+                  {truncateText(activeIncident.title, 76)}
+                </a>
+              ) : (
+                <span className="my-1 block text-xs font-medium leading-snug text-ink">
+                  {truncateText(activeIncident.title, 76)}
+                </span>
+              )}
               <button
                 type="button"
                 onClick={() => setIncidentIdx((i) => i + 1)}
@@ -330,8 +393,20 @@ export function LivingAssistanceBar({
               </div>
               <div className="my-1">
                 <span className="block num text-sm font-bold text-ink">{gold.pricePerGramLabel}</span>
-                <span className="block num text-xs font-medium text-gold-up">
-                  Naik {gold.changeLabel}
+                <span
+                  className={`block num text-xs font-medium ${
+                    gold.direction === "down"
+                      ? "text-mark"
+                      : gold.direction === "flat"
+                        ? "text-muted"
+                        : "text-gold-up"
+                  }`}
+                >
+                  {gold.direction === "down"
+                    ? `Turun ${gold.changeLabel}`
+                    : gold.direction === "flat"
+                      ? "Stabil"
+                      : `Naik ${gold.changeLabel}`}
                 </span>
               </div>
               <span className="text-xs text-muted">{gold.brand}</span>

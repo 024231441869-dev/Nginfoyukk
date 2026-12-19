@@ -160,6 +160,7 @@ export interface TrafficIncident {
   title: string;
   location: string;
   timeLabel: string;
+  url?: string;
 }
 
 export interface ShortClipItem {
