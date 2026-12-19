@@ -1,0 +1,18 @@
+import { bindings, defineConfig, defineWorker } from "cf/config";
+
+export default defineConfig({
+  accountId: "3c5c947ef831fc69bb3ec45dfda71f20",
+  worker: defineWorker({
+    name: "kompas-replica",
+    entrypoint: "vinext/server/fetch-handler",
+    compatibilityDate: "2026-12-19",
+    assets: {
+      htmlHandling: "none",
+      notFoundHandling: "none",
+      runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
+    },
+    env: {
+      ASSETS: bindings.assets(),
+    },
+  }),
+});

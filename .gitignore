@@ -43,3 +43,6 @@ next-env.d.ts
 # internal design tooling & runtime cms overrides
 /.hallmark/
 /.data/
+/dist/
+.vinext/
+.cloudflare/
