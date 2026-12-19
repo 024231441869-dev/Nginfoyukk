@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi, revalidatePublicSite } from "@/lib/admin-guard";
+import { getCloudflareCmsKv } from "@/lib/cloudflare-kv";
 import {
   deleteAdminAsset,
   listAdminAssetMetas,
@@ -43,22 +44,33 @@ export async function POST(req: NextRequest) {
         : file.name || "Aset Media";
 
     await syncCmsFromCloud();
+    const cfKv = await getCloudflareCmsKv();
     const result = saveAdminAssetFromBuffer({
       name,
       fileName: file.name,
       clientMime: file.type,
       buffer,
+      skipBase64: Boolean(cfKv),
     });
     if ("error" in result) {
       return NextResponse.json({ error: result.error }, { status: 400 });
     }
 
+    if (cfKv) {
+      await cfKv.put(`nginfoyuk:asset:${result.id}`, arrayBuffer);
+    }
+
     await persistCmsToCloud();
     revalidatePublicSite();
     return NextResponse.json({ asset: result }, { status: 201 });
-  } catch {
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : "";
     return NextResponse.json(
-      { error: "Gagal memproses unggahan aset media." },
+      {
+        error: detail
+          ? `Gagal memproses unggahan aset media: ${detail}`
+          : "Gagal memproses unggahan aset media.",
+      },
       { status: 400 }
     );
   }
@@ -77,6 +89,11 @@ export async function DELETE(req: NextRequest) {
   const removed = deleteAdminAsset(id);
   if (!removed) {
     return NextResponse.json({ error: "Aset tidak ditemukan." }, { status: 404 });
+  }
+
+  const cfKv = await getCloudflareCmsKv();
+  if (cfKv) {
+    await cfKv.delete(`nginfoyuk:asset:${id}`).catch(() => {});
   }
 
   await persistCmsToCloud();

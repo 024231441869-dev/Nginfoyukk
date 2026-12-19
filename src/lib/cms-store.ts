@@ -841,6 +841,7 @@ export function saveAdminAssetFromBuffer(input: {
   fileName?: string;
   clientMime?: string;
   buffer: Buffer;
+  skipBase64?: boolean;
 }): AdminMediaAssetMeta | { error: string } {
   const detected = detectMediaKindAndMime({
     buffer: input.buffer,
@@ -878,7 +879,7 @@ export function saveAdminAssetFromBuffer(input: {
     name: cleanName,
     mimeType: detected.mimeType,
     sizeBytes: input.buffer.length,
-    dataBase64: input.buffer.toString("base64"),
+    ...(input.skipBase64 ? {} : { dataBase64: input.buffer.toString("base64") }),
     url: `/api/assets/${id}`,
     createdAt: new Date().toISOString(),
   };

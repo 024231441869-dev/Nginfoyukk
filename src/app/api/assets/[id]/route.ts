@@ -1,5 +1,6 @@
 import { get as getBlob, head as headBlob } from "@vercel/blob";
 import { NextRequest, NextResponse } from "next/server";
+import { getCloudflareCmsKv } from "@/lib/cloudflare-kv";
 import { getAdminAssetById, syncCmsFromCloud } from "@/lib/cms-store";
 
 export async function GET(
@@ -66,11 +67,22 @@ export async function GET(
     });
   }
 
-  if (!asset.dataBase64) {
-    return NextResponse.json({ error: "Aset media tidak ditemukan." }, { status: 404 });
+  let buffer: Buffer | null = null;
+  if (asset.dataBase64) {
+    buffer = Buffer.from(asset.dataBase64, "base64");
+  } else {
+    const cfKv = await getCloudflareCmsKv();
+    if (cfKv) {
+      const ab = await cfKv.get(`nginfoyuk:asset:${asset.id}`, "arrayBuffer");
+      if (ab) {
+        buffer = Buffer.from(ab);
+      }
+    }
   }
 
-  const buffer = Buffer.from(asset.dataBase64, "base64");
+  if (!buffer) {
+    return NextResponse.json({ error: "Aset media tidak ditemukan." }, { status: 404 });
+  }
   const total = buffer.length;
 
   if (rangeHeader && rangeHeader.startsWith("bytes=")) {

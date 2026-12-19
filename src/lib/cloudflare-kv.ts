@@ -1,6 +1,8 @@
 export interface CloudflareKvNamespace {
   get(key: string, type: "json"): Promise<unknown>;
-  put(key: string, value: string): Promise<void>;
+  get(key: string, type: "arrayBuffer"): Promise<ArrayBuffer | null>;
+  put(key: string, value: string | ArrayBuffer | ArrayBufferView): Promise<void>;
+  delete(key: string): Promise<void>;
 }
 
 declare global {
