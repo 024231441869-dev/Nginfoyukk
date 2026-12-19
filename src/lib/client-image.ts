@@ -142,7 +142,9 @@ export async function uploadAdminAssetFile(
   } catch (err) {
     const msg = err instanceof Error ? err.message : "";
     const isBlobUnavailable =
-      msg.includes("Vercel Blob belum dikonfigurasi") || msg.includes("501");
+      msg.includes("Vercel Blob belum dikonfigurasi") ||
+      msg.includes("Failed to retrieve the client token") ||
+      msg.includes("501");
     if (!isBlobUnavailable) {
       throw err;
     }
