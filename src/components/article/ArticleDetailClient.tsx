@@ -380,9 +380,17 @@ export function ArticleDetailClient({
         <div className="min-w-0">
           <div className="max-w-[65ch] space-y-4 text-md leading-[1.7] text-ink">
             {visibleBlocks.map((block, idx) => {
+              const alignClass =
+                block.align === "center"
+                  ? "text-center"
+                  : block.align === "right"
+                    ? "text-right"
+                    : block.align === "justify"
+                      ? "text-justify"
+                      : "text-left";
               if (block.type === "heading") {
                 return (
-                  <h2 key={idx} className="pt-2 text-xl font-bold leading-snug text-ink">
+                  <h2 key={idx} className={`pt-2 text-xl font-bold leading-snug text-ink ${alignClass}`}>
                     {block.text}
                   </h2>
                 );
@@ -391,7 +399,7 @@ export function ArticleDetailClient({
                 return (
                   <blockquote
                     key={idx}
-                    className="my-4 border-l-4 border-accent bg-paper-2 pl-4 pr-3 py-2.5 italic text-ink"
+                    className={`my-4 border-l-4 border-accent bg-paper-2 pl-4 pr-3 py-2.5 italic text-ink ${alignClass}`}
                   >
                     <p>&ldquo;{block.text}&rdquo;</p>
                     {block.author ? (
@@ -439,7 +447,7 @@ export function ArticleDetailClient({
                   </div>
                 );
               }
-              return <p key={idx}>{block.text}</p>;
+              return <p key={idx} className={alignClass}>{block.text}</p>;
             })}
           </div>
 

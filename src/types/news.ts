@@ -29,9 +29,12 @@ export interface ChannelDefinition {
   subChannels: ChannelSubLink[];
 }
 
+export type TextAlignment = "left" | "center" | "right" | "justify";
+
 export interface ArticleBlock {
   type: "paragraph" | "heading" | "quote" | "baca_juga" | "premium_callout";
   text: string;
+  align?: TextAlignment;
   href?: string;
   label?: string;
   author?: string;

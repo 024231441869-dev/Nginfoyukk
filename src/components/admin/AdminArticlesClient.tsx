@@ -2,6 +2,10 @@
 
 import React, { useEffect, useState } from "react";
 import {
+  AlignCenter,
+  AlignJustify,
+  AlignLeft,
+  AlignRight,
   ExternalLink,
   Eye,
   Heart,
@@ -20,7 +24,25 @@ import {
 } from "@/components/admin/AdminUiHelpers";
 import { AdminAssetPicker } from "@/components/admin/AdminAssetPicker";
 import { NginfoyukLoadingScreen } from "@/components/ui/NginfoyukLoadingScreen";
-import { Article, ArticleBlock, ChannelDefinition } from "@/types/news";
+import { Article, ArticleBlock, ChannelDefinition, TextAlignment } from "@/types/news";
+
+const ALIGN_OPTIONS: Array<{
+  value: TextAlignment;
+  label: string;
+  Icon: typeof AlignLeft;
+}> = [
+  { value: "left", label: "Rata Kiri", Icon: AlignLeft },
+  { value: "center", label: "Rata Tengah", Icon: AlignCenter },
+  { value: "right", label: "Rata Kanan", Icon: AlignRight },
+  { value: "justify", label: "Rata Kiri-Kanan", Icon: AlignJustify },
+];
+
+const ALIGN_CLASS_MAP: Record<TextAlignment, string> = {
+  left: "text-left",
+  center: "text-center",
+  right: "text-right",
+  justify: "text-justify",
+};
 
 function createEmptyDraft(channels: ChannelDefinition[]): Partial<Article> {
   const defaultChannel = channels[0] ?? { slug: "nasional", name: "Nasional" };
@@ -420,21 +442,49 @@ export function AdminArticlesClient() {
                 key={bIdx}
                 className="rounded-ui border border-rule bg-paper-2 p-3 space-y-2"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <select
-                    value={block.type}
-                    onChange={(e) =>
-                      updateBlock(bIdx, {
-                        ...block,
-                        type: e.target.value as ArticleBlock["type"],
-                      })
-                    }
-                    className="rounded-ui border border-rule bg-paper px-2.5 py-1 text-xs font-bold text-ink"
-                  >
-                    <option value="paragraph">Paragraf</option>
-                    <option value="heading">Subjudul</option>
-                    <option value="quote">Kutipan</option>
-                  </select>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={block.type}
+                      onChange={(e) =>
+                        updateBlock(bIdx, {
+                          ...block,
+                          type: e.target.value as ArticleBlock["type"],
+                        })
+                      }
+                      className="rounded-ui border border-rule bg-paper px-2.5 py-1 text-xs font-bold text-ink"
+                    >
+                      <option value="paragraph">Paragraf</option>
+                      <option value="heading">Subjudul</option>
+                      <option value="quote">Kutipan</option>
+                    </select>
+                    <div
+                      className="inline-flex items-center rounded-ui border border-rule bg-paper p-0.5"
+                      role="group"
+                      aria-label="Perataan teks"
+                    >
+                      {ALIGN_OPTIONS.map(({ value, label, Icon }) => {
+                        const active = (block.align ?? "left") === value;
+                        return (
+                          <button
+                            key={value}
+                            type="button"
+                            title={label}
+                            aria-label={label}
+                            aria-pressed={active}
+                            onClick={() => updateBlock(bIdx, { ...block, align: value })}
+                            className={`inline-flex h-7 w-7 items-center justify-center rounded-ui transition-colors cursor-pointer ${
+                              active
+                                ? "bg-accent text-accent-ink"
+                                : "text-ink-2 hover:bg-paper-2 hover:text-ink"
+                            }`}
+                          >
+                            <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                   {blocks.length > 1 ? (
                     <button
                       type="button"
@@ -454,7 +504,9 @@ export function AdminArticlesClient() {
                   value={block.text}
                   onChange={(e) => updateBlock(bIdx, { ...block, text: e.target.value })}
                   placeholder="Tulis isi paragraf, subjudul, atau kutipan narasumber…"
-                  className="w-full rounded-ui border border-rule bg-paper px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none"
+                  className={`w-full rounded-ui border border-rule bg-paper px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none ${
+                    ALIGN_CLASS_MAP[block.align ?? "left"]
+                  }`}
                 />
               </div>
             ))}
