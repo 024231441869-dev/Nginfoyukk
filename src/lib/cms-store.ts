@@ -96,6 +96,8 @@ function createDefaultSnapshot(): CmsSnapshot {
 
 declare global {
   var __nginfoyukCmsStore: CmsSnapshot | undefined;
+  var __nginfoyukCmsLastSyncAt: number | undefined;
+  var __nginfoyukCmsSyncPromise: Promise<CmsSnapshot> | undefined;
   var __nginfoyukRedisClient: Redis | null | undefined;
 }
 
@@ -149,8 +151,9 @@ function getRedisClient(): Redis | null {
 }
 
 function normalizeSnapshot(parsed: Partial<CmsSnapshot>): CmsSnapshot {
-  const base = createDefaultSnapshot();
-  const rawArticles = Array.isArray(parsed.articles) ? parsed.articles : base.articles;
+  const rawArticles = Array.isArray(parsed.articles)
+    ? parsed.articles
+    : structuredClone(ARTICLES);
   const articles = parsed.organicSeedV3
     ? rawArticles
     : rawArticles.map((a) => {
@@ -163,7 +166,9 @@ function normalizeSnapshot(parsed: Partial<CmsSnapshot>): CmsSnapshot {
         };
       });
 
-  const rawChannels = Array.isArray(parsed.channels) ? parsed.channels : base.channels;
+  const rawChannels = Array.isArray(parsed.channels)
+    ? parsed.channels
+    : structuredClone(CHANNELS);
   const channels = parsed.eventChannelV1
     ? rawChannels
     : rawChannels.some((c) => c.slug === "event")
@@ -173,22 +178,56 @@ function normalizeSnapshot(parsed: Partial<CmsSnapshot>): CmsSnapshot {
       : [...rawChannels, structuredClone(EVENT_CHANNEL_DEF)];
 
   return {
-    ...base,
-    ...parsed,
+    updatedAt: parsed.updatedAt ?? new Date().toISOString(),
     engagementOrganicV1: true,
     organicSeedV2: true,
     organicSeedV3: true,
     eventChannelV1: true,
-    articles,
-    channels,
-    siteConfig: { ...base.siteConfig, ...(parsed.siteConfig ?? {}) },
-    adConfig: { ...base.adConfig, ...(parsed.adConfig ?? {}) },
+    siteConfig: { ...DEFAULT_SITE_CONFIG, ...(parsed.siteConfig ?? {}) },
+    adConfig: { ...DEFAULT_AD_CONFIG, ...(parsed.adConfig ?? {}) },
     mediaAssets: Array.isArray(parsed.mediaAssets)
       ? parsed.mediaAssets.map((a) => ({
           ...a,
           kind: a.kind ?? (a.mimeType?.startsWith("video/") ? "video" : "image"),
         }))
       : [],
+    articles,
+    columnists: Array.isArray(parsed.columnists)
+      ? parsed.columnists
+      : structuredClone(COLUMNISTS),
+    channels,
+    trendingTags: Array.isArray(parsed.trendingTags)
+      ? parsed.trendingTags
+      : structuredClone(TRENDING_TAGS),
+    topics: Array.isArray(parsed.topics) ? parsed.topics : structuredClone(TOPICS),
+    shortClips: Array.isArray(parsed.shortClips)
+      ? parsed.shortClips
+      : structuredClone(SHORT_CLIPS),
+    videos: Array.isArray(parsed.videos) ? parsed.videos : structuredClone(VIDEO_ITEMS),
+    podcasts: Array.isArray(parsed.podcasts)
+      ? parsed.podcasts
+      : structuredClone(PODCAST_EPISODES),
+    komik: Array.isArray(parsed.komik) ? parsed.komik : structuredClone(KOMIK_ITEMS),
+    galleries: Array.isArray(parsed.galleries)
+      ? parsed.galleries
+      : structuredClone(GALLERY_ALBUMS),
+    events: Array.isArray(parsed.events) ? parsed.events : structuredClone(EVENT_ITEMS),
+    products: Array.isArray(parsed.products)
+      ? parsed.products
+      : structuredClone(STORE_PRODUCTS),
+    livingCities: Array.isArray(parsed.livingCities)
+      ? parsed.livingCities
+      : structuredClone(LIVING_CITIES),
+    goldTicker: parsed.goldTicker ?? structuredClone(GOLD_TICKER),
+    liveMatches: Array.isArray(parsed.liveMatches)
+      ? parsed.liveMatches
+      : structuredClone(LIVE_MATCHES),
+    trafficIncidents: Array.isArray(parsed.trafficIncidents)
+      ? parsed.trafficIncidents
+      : structuredClone(TRAFFIC_INCIDENTS),
+    newsUpdateIssues: Array.isArray(parsed.newsUpdateIssues)
+      ? parsed.newsUpdateIssues
+      : structuredClone(NEWS_UPDATE_ISSUES),
   };
 }
 
@@ -239,31 +278,65 @@ export function hydrateMemoryCmsSnapshot(snapshot: CmsSnapshot): void {
   globalThis.__nginfoyukCmsStore = snapshot;
 }
 
+const CMS_ISOLATE_TTL_MS = 5_000;
+
 /**
- * Loads the latest CMS snapshot from Upstash Redis or Vercel Blob when configured,
+ * Loads the latest CMS snapshot from Cloudflare KV, Upstash Redis, or Vercel Blob when configured,
  * seeding cloud storage from local/default data on first run.
  */
-export async function syncCmsFromCloud(): Promise<CmsSnapshot> {
-  const cfKv = await getCloudflareCmsKv();
-  if (cfKv) {
-    try {
-      const remote = (await cfKv.get(CMS_REDIS_KEY, "json")) as Partial<CmsSnapshot> | null;
-      if (remote && typeof remote === "object") {
-        const needsMigration = !remote.organicSeedV3 || !remote.eventChannelV1;
-        const normalized = normalizeSnapshot(remote);
-        globalThis.__nginfoyukCmsStore = normalized;
-        if (needsMigration) {
-          await cfKv.put(CMS_REDIS_KEY, JSON.stringify(normalized));
-        }
-        return normalized;
-      }
-      const seed = getCmsSnapshot();
-      await cfKv.put(CMS_REDIS_KEY, JSON.stringify(seed));
-      return seed;
-    } catch {
-      return getCmsSnapshot();
-    }
+export async function syncCmsFromCloud(force = false): Promise<CmsSnapshot> {
+  const now = Date.now();
+  if (
+    !force &&
+    globalThis.__nginfoyukCmsStore &&
+    globalThis.__nginfoyukCmsLastSyncAt &&
+    now - globalThis.__nginfoyukCmsLastSyncAt < CMS_ISOLATE_TTL_MS
+  ) {
+    return globalThis.__nginfoyukCmsStore;
   }
+
+  if (globalThis.__nginfoyukCmsSyncPromise) {
+    return globalThis.__nginfoyukCmsSyncPromise;
+  }
+
+  const run = async (): Promise<CmsSnapshot> => {
+    const cfKv = await getCloudflareCmsKv();
+    if (cfKv) {
+      try {
+        const remote = (await cfKv.get(CMS_REDIS_KEY, "json")) as Partial<CmsSnapshot> | null;
+        if (remote && typeof remote === "object") {
+          const hasInlineAssets =
+            Array.isArray(remote.mediaAssets) &&
+            remote.mediaAssets.some((a) => Boolean(a.dataBase64));
+          const needsMigration =
+            !remote.organicSeedV3 || !remote.eventChannelV1 || hasInlineAssets;
+          const normalized = normalizeSnapshot(remote);
+
+          if (hasInlineAssets) {
+            for (const asset of normalized.mediaAssets) {
+              if (asset.dataBase64) {
+                const bytes = Uint8Array.from(Buffer.from(asset.dataBase64, "base64"));
+                await cfKv.put(`nginfoyuk:asset:${asset.id}`, bytes);
+                delete asset.dataBase64;
+              }
+            }
+          }
+
+          globalThis.__nginfoyukCmsStore = normalized;
+          globalThis.__nginfoyukCmsLastSyncAt = Date.now();
+          if (needsMigration) {
+            await cfKv.put(CMS_REDIS_KEY, JSON.stringify(normalized));
+          }
+          return normalized;
+        }
+        const seed = getCmsSnapshot();
+        await cfKv.put(CMS_REDIS_KEY, JSON.stringify(seed));
+        globalThis.__nginfoyukCmsLastSyncAt = Date.now();
+        return seed;
+      } catch {
+        return getCmsSnapshot();
+      }
+    }
 
   const redis = getRedisClient();
   if (redis) {
@@ -326,13 +399,20 @@ export async function syncCmsFromCloud(): Promise<CmsSnapshot> {
   }
 
   return getCmsSnapshot();
+  };
+
+  globalThis.__nginfoyukCmsSyncPromise = run().finally(() => {
+    globalThis.__nginfoyukCmsSyncPromise = undefined;
+  });
+  return globalThis.__nginfoyukCmsSyncPromise;
 }
 
 /**
- * Persists the current in-memory CMS snapshot to Upstash Redis or Vercel Blob when configured.
+ * Persists the current in-memory CMS snapshot to Cloudflare KV, Upstash Redis, or Vercel Blob.
  */
 export async function persistCmsToCloud(): Promise<void> {
   const store = getCmsSnapshot();
+  globalThis.__nginfoyukCmsLastSyncAt = Date.now();
   const cfKv = await getCloudflareCmsKv();
   if (cfKv) {
     await cfKv.put(CMS_REDIS_KEY, JSON.stringify(store));

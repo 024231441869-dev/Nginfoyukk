@@ -67,22 +67,64 @@ export async function GET(
     });
   }
 
-  let buffer: Buffer | null = null;
-  if (asset.dataBase64) {
-    buffer = Buffer.from(asset.dataBase64, "base64");
-  } else {
+  const MAX_RANGE_CHUNK = 4 * 1024 * 1024;
+  const buildAssetHeaders = (extra?: Record<string, string>) => ({
+    "Content-Type": asset.mimeType,
+    "Accept-Ranges": "bytes",
+    "Content-Disposition": `inline; filename="${asset.id}"`,
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "public, max-age=31536000, immutable",
+    ...(extra ?? {}),
+  });
+
+  if (!asset.dataBase64) {
     const cfKv = await getCloudflareCmsKv();
     if (cfKv) {
-      const ab = await cfKv.get(`nginfoyuk:asset:${asset.id}`, "arrayBuffer");
-      if (ab) {
-        buffer = Buffer.from(ab);
+      if (!rangeHeader || !rangeHeader.startsWith("bytes=")) {
+        const stream = await cfKv.get(`nginfoyuk:asset:${asset.id}`, "stream");
+        if (!stream) {
+          return NextResponse.json({ error: "Aset media tidak ditemukan." }, { status: 404 });
+        }
+        return new NextResponse(stream, {
+          status: 200,
+          headers: buildAssetHeaders(
+            asset.sizeBytes > 0 ? { "Content-Length": String(asset.sizeBytes) } : undefined
+          ),
+        });
       }
-    }
-  }
 
-  if (!buffer) {
+      const ab = await cfKv.get(`nginfoyuk:asset:${asset.id}`, "arrayBuffer");
+      if (!ab) {
+        return NextResponse.json({ error: "Aset media tidak ditemukan." }, { status: 404 });
+      }
+      const total = ab.byteLength;
+      const [startRaw, endRaw] = rangeHeader.replace("bytes=", "").split("-");
+      const start = Math.max(0, Number.parseInt(startRaw || "0", 10) || 0);
+      const requestedEnd = endRaw
+        ? Math.min(total - 1, Number.parseInt(endRaw, 10) || total - 1)
+        : total - 1;
+      const end = Math.min(requestedEnd, start + MAX_RANGE_CHUNK - 1, total - 1);
+
+      if (start <= end && start < total) {
+        const chunk = new Uint8Array(ab, start, end - start + 1);
+        return new NextResponse(chunk, {
+          status: 206,
+          headers: buildAssetHeaders({
+            "Content-Length": String(chunk.byteLength),
+            "Content-Range": `bytes ${start}-${end}/${total}`,
+          }),
+        });
+      }
+
+      return new NextResponse(new Uint8Array(ab), {
+        status: 200,
+        headers: buildAssetHeaders({ "Content-Length": String(total) }),
+      });
+    }
     return NextResponse.json({ error: "Aset media tidak ditemukan." }, { status: 404 });
   }
+
+  const buffer = Buffer.from(asset.dataBase64, "base64");
   const total = buffer.length;
 
   if (rangeHeader && rangeHeader.startsWith("bytes=")) {
@@ -93,31 +135,19 @@ export async function GET(
       : total - 1;
 
     if (start <= end && start < total) {
-      const chunk = buffer.subarray(start, end + 1);
+      const chunk = new Uint8Array(buffer.buffer, buffer.byteOffset + start, end - start + 1);
       return new NextResponse(chunk, {
         status: 206,
-        headers: {
-          "Content-Type": asset.mimeType,
-          "Content-Length": String(chunk.length),
+        headers: buildAssetHeaders({
+          "Content-Length": String(chunk.byteLength),
           "Content-Range": `bytes ${start}-${end}/${total}`,
-          "Accept-Ranges": "bytes",
-          "Content-Disposition": `inline; filename="${asset.id}"`,
-          "X-Content-Type-Options": "nosniff",
-          "Cache-Control": "public, max-age=31536000, immutable",
-        },
+        }),
       });
     }
   }
 
-  return new NextResponse(buffer, {
+  return new NextResponse(new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength), {
     status: 200,
-    headers: {
-      "Content-Type": asset.mimeType,
-      "Content-Length": String(total),
-      "Accept-Ranges": "bytes",
-      "Content-Disposition": `inline; filename="${asset.id}"`,
-      "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "public, max-age=31536000, immutable",
-    },
+    headers: buildAssetHeaders({ "Content-Length": String(total) }),
   });
 }
