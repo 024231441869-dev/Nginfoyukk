@@ -21,6 +21,13 @@ const ALLOWED_CONTENT_TYPES = [
   "application/octet-stream",
 ];
 
+export async function GET() {
+  return NextResponse.json(
+    { available: Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim()) },
+    { headers: { "Cache-Control": "no-store" } }
+  );
+}
+
 export async function POST(req: NextRequest) {
   if (!process.env.BLOB_READ_WRITE_TOKEN?.trim()) {
     return NextResponse.json(

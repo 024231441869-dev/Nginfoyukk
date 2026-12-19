@@ -117,36 +117,49 @@ export async function uploadAdminAssetFile(
     prepared.name.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) ||
     "media-asset";
 
+  let blobAvailable = false;
   try {
-    const blob = await upload(`media/${safeName}`, prepared, {
-      access: "private",
-      handleUploadUrl: "/api/admin/assets/blob",
-      multipart: prepared.size > 4 * 1024 * 1024,
-    });
-
-    const regRes = await fetch("/api/admin/assets/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: displayName,
-        mimeType: prepared.type || file.type || "video/mp4",
-        sizeBytes: prepared.size,
-        blobPathname: blob.pathname,
-      }),
-    });
-    const regJson = await parseJsonSafe<{ asset?: AdminMediaAssetMeta; error?: string }>(regRes);
-    if (!regRes.ok || !regJson.asset) {
-      throw new Error(regJson.error ?? "Gagal mendaftarkan aset media.");
+    const probe = await fetch("/api/admin/assets/blob", { cache: "no-store" });
+    if (probe.ok) {
+      const probeJson = (await probe.json()) as { available?: boolean };
+      blobAvailable = Boolean(probeJson.available);
     }
-    return regJson.asset;
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "";
-    const isBlobUnavailable =
-      msg.includes("Vercel Blob belum dikonfigurasi") ||
-      msg.includes("Failed to retrieve the client token") ||
-      msg.includes("501");
-    if (!isBlobUnavailable) {
-      throw err;
+  } catch {
+    blobAvailable = false;
+  }
+
+  if (blobAvailable) {
+    try {
+      const blob = await upload(`media/${safeName}`, prepared, {
+        access: "private",
+        handleUploadUrl: "/api/admin/assets/blob",
+        multipart: prepared.size > 4 * 1024 * 1024,
+      });
+
+      const regRes = await fetch("/api/admin/assets/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: displayName,
+          mimeType: prepared.type || file.type || "video/mp4",
+          sizeBytes: prepared.size,
+          blobPathname: blob.pathname,
+        }),
+      });
+      const regJson = await parseJsonSafe<{ asset?: AdminMediaAssetMeta; error?: string }>(regRes);
+      if (!regRes.ok || !regJson.asset) {
+        throw new Error(regJson.error ?? "Gagal mendaftarkan aset media.");
+      }
+      return regJson.asset;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err ?? "");
+      const isBlobUnavailable =
+        msg.includes("Vercel Blob belum dikonfigurasi") ||
+        msg.includes("Failed to retrieve the client token") ||
+        msg.includes("501");
+      if (!isBlobUnavailable) {
+        throw err;
+      }
     }
   }
 
