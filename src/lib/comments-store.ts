@@ -10,6 +10,8 @@ import { Article, ArticleComment } from "@/types/news";
 
 declare global {
   var __nginfoyukComments: ArticleComment[] | undefined;
+  var __nginfoyukCommentsLastSyncAt: number | undefined;
+  var __nginfoyukCommentsSyncPromise: Promise<ArticleComment[]> | undefined;
 }
 
 const COMMENTS_REDIS_KEY = "nginfoyuk:comments:v1";
@@ -71,22 +73,45 @@ function getStore(): ArticleComment[] {
   return globalThis.__nginfoyukComments;
 }
 
-export async function syncCommentsFromCloud(): Promise<ArticleComment[]> {
-  const cfKv = await getCloudflareCmsKv();
-  if (cfKv) {
-    try {
-      const remote = await cfKv.get(COMMENTS_REDIS_KEY, "json");
-      if (Array.isArray(remote)) {
-        globalThis.__nginfoyukComments = remote as ArticleComment[];
-        return globalThis.__nginfoyukComments;
-      }
-      const seed = getStore();
-      await cfKv.put(COMMENTS_REDIS_KEY, JSON.stringify(seed));
-      return seed;
-    } catch {
-      return getStore();
-    }
+const COMMENTS_ISOLATE_TTL_MS = 15_000;
+
+export async function syncCommentsFromCloud(force = false): Promise<ArticleComment[]> {
+  const now = Date.now();
+  if (
+    !force &&
+    globalThis.__nginfoyukComments &&
+    globalThis.__nginfoyukCommentsLastSyncAt &&
+    now - globalThis.__nginfoyukCommentsLastSyncAt < COMMENTS_ISOLATE_TTL_MS
+  ) {
+    return globalThis.__nginfoyukComments;
   }
+
+  if (globalThis.__nginfoyukCommentsSyncPromise) {
+    return globalThis.__nginfoyukCommentsSyncPromise;
+  }
+
+  const run = async (): Promise<ArticleComment[]> => {
+    const cfKv = await getCloudflareCmsKv();
+    if (cfKv) {
+      try {
+        const remote = await cfKv.get(COMMENTS_REDIS_KEY, "json");
+        if (Array.isArray(remote)) {
+          globalThis.__nginfoyukComments = remote as ArticleComment[];
+          globalThis.__nginfoyukCommentsLastSyncAt = Date.now();
+          return globalThis.__nginfoyukComments;
+        }
+        const seed = getStore();
+        globalThis.__nginfoyukCommentsLastSyncAt = Date.now();
+        try {
+          await cfKv.put(COMMENTS_REDIS_KEY, JSON.stringify(seed));
+        } catch {
+          // ignore KV write limit
+        }
+        return seed;
+      } catch {
+        return getStore();
+      }
+    }
 
   const redis = getCommentsRedis();
   if (redis) {
@@ -136,10 +161,17 @@ export async function syncCommentsFromCloud(): Promise<ArticleComment[]> {
   }
 
   return getStore();
+  };
+
+  globalThis.__nginfoyukCommentsSyncPromise = run().finally(() => {
+    globalThis.__nginfoyukCommentsSyncPromise = undefined;
+  });
+  return globalThis.__nginfoyukCommentsSyncPromise;
 }
 
 export async function persistCommentsToCloud(): Promise<void> {
   const list = getStore();
+  globalThis.__nginfoyukCommentsLastSyncAt = Date.now();
   const cfKv = await getCloudflareCmsKv();
   if (cfKv) {
     await cfKv.put(COMMENTS_REDIS_KEY, JSON.stringify(list));

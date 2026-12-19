@@ -278,7 +278,7 @@ export function hydrateMemoryCmsSnapshot(snapshot: CmsSnapshot): void {
   globalThis.__nginfoyukCmsStore = snapshot;
 }
 
-const CMS_ISOLATE_TTL_MS = 5_000;
+const CMS_ISOLATE_TTL_MS = 30_000;
 
 /**
  * Loads the latest CMS snapshot from Cloudflare KV, Upstash Redis, or Vercel Blob when configured,
@@ -305,33 +305,39 @@ export async function syncCmsFromCloud(force = false): Promise<CmsSnapshot> {
       try {
         const remote = (await cfKv.get(CMS_REDIS_KEY, "json")) as Partial<CmsSnapshot> | null;
         if (remote && typeof remote === "object") {
-          const hasInlineAssets =
-            Array.isArray(remote.mediaAssets) &&
-            remote.mediaAssets.some((a) => Boolean(a.dataBase64));
-          const needsMigration =
-            !remote.organicSeedV3 || !remote.eventChannelV1 || hasInlineAssets;
           const normalized = normalizeSnapshot(remote);
-
-          if (hasInlineAssets) {
-            for (const asset of normalized.mediaAssets) {
-              if (asset.dataBase64) {
-                const bytes = Uint8Array.from(Buffer.from(asset.dataBase64, "base64"));
-                await cfKv.put(`nginfoyuk:asset:${asset.id}`, bytes);
-                delete asset.dataBase64;
-              }
-            }
-          }
-
           globalThis.__nginfoyukCmsStore = normalized;
           globalThis.__nginfoyukCmsLastSyncAt = Date.now();
+
+          const smallInlineAssets = normalized.mediaAssets.filter(
+            (a) => Boolean(a.dataBase64) && (a.dataBase64?.length ?? 0) <= 400_000
+          );
+          const needsMigration =
+            !remote.organicSeedV3 || !remote.eventChannelV1 || smallInlineAssets.length > 0;
+
           if (needsMigration) {
-            await cfKv.put(CMS_REDIS_KEY, JSON.stringify(normalized));
+            try {
+              for (const asset of smallInlineAssets) {
+                if (asset.dataBase64) {
+                  const bytes = Uint8Array.from(Buffer.from(asset.dataBase64, "base64"));
+                  await cfKv.put(`nginfoyuk:asset:${asset.id}`, bytes);
+                  delete asset.dataBase64;
+                }
+              }
+              await cfKv.put(CMS_REDIS_KEY, JSON.stringify(normalized));
+            } catch {
+              // Ignore transient KV write limits during background migration
+            }
           }
           return normalized;
         }
         const seed = getCmsSnapshot();
-        await cfKv.put(CMS_REDIS_KEY, JSON.stringify(seed));
         globalThis.__nginfoyukCmsLastSyncAt = Date.now();
+        try {
+          await cfKv.put(CMS_REDIS_KEY, JSON.stringify(seed));
+        } catch {
+          // Ignore KV write limit on seed
+        }
         return seed;
       } catch {
         return getCmsSnapshot();

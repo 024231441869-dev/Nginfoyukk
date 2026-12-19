@@ -7,9 +7,16 @@ export async function GET(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  await syncCmsFromCloud();
   const { id } = await context.params;
-  const asset = getAdminAssetById(id);
+  if (!/^[a-zA-Z0-9_-]{4,64}$/.test(id)) {
+    return NextResponse.json({ error: "ID aset tidak valid." }, { status: 400 });
+  }
+
+  let asset = getAdminAssetById(id);
+  if (!asset) {
+    await syncCmsFromCloud();
+    asset = getAdminAssetById(id);
+  }
   if (!asset) {
     return NextResponse.json({ error: "Aset media tidak ditemukan." }, { status: 404 });
   }
