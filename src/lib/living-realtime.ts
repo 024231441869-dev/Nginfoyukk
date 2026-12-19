@@ -54,17 +54,39 @@ async function withTtlCache<T>(
   return value;
 }
 
-async function fetchJsonWithTimeout<T>(url: string, init?: RequestInit): Promise<T | null> {
+const DEFAULT_BROWSER_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+async function fetchWithTimeout(url: string, init?: RequestInit): Promise<Response | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
   try {
     const res = await fetch(url, {
       ...init,
-      signal: AbortSignal.timeout(4500),
+      signal: controller.signal,
       headers: {
-        "User-Agent": "Nginfoyuk/1.0 (+https://web.nginfoyuk.workers.dev)",
+        "User-Agent": DEFAULT_BROWSER_UA,
         ...(init?.headers ?? {}),
       },
     });
-    if (!res.ok) return null;
+    return res;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchJsonWithTimeout<T>(url: string, init?: RequestInit): Promise<T | null> {
+  try {
+    const res = await fetchWithTimeout(url, {
+      ...init,
+      headers: {
+        Accept: "application/json",
+        ...(init?.headers ?? {}),
+      },
+    });
+    if (!res || !res.ok) return null;
     return (await res.json()) as T;
   } catch {
     return null;
@@ -73,13 +95,12 @@ async function fetchJsonWithTimeout<T>(url: string, init?: RequestInit): Promise
 
 async function fetchTextWithTimeout(url: string): Promise<string | null> {
   try {
-    const res = await fetch(url, {
-      signal: AbortSignal.timeout(4500),
+    const res = await fetchWithTimeout(url, {
       headers: {
-        "User-Agent": "Nginfoyuk/1.0 (+https://web.nginfoyuk.workers.dev)",
+        Accept: "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
       },
     });
-    if (!res.ok) return null;
+    if (!res || !res.ok) return null;
     return await res.text();
   } catch {
     return null;
@@ -411,65 +432,131 @@ interface EspnScoreboardResponse {
   }>;
 }
 
-async function fetchRealtimeMatches(): Promise<LiveMatchData[] | null> {
-  return withTtlCache("soccer:espn", 60_000, async () => {
+async function fetchRealtimeMatches(): Promise<{
+  matches: LiveMatchData[];
+  source: string;
+} | null> {
+  return withTtlCache("soccer:espn-or-tsdb", 60_000, async () => {
     const data = await fetchJsonWithTimeout<EspnScoreboardResponse>(
       "https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard"
     );
     const events = data?.events ?? [];
-    if (events.length === 0) return null;
+    if (events.length > 0) {
+      const mapped: LiveMatchData[] = [];
+      for (const ev of events) {
+        const comp = ev.competitions?.[0];
+        const home = comp?.competitors?.find((c) => c.homeAway === "home");
+        const away = comp?.competitors?.find((c) => c.homeAway === "away");
+        if (!home || !away) continue;
 
-    const mapped: LiveMatchData[] = [];
-    for (const ev of events) {
-      const comp = ev.competitions?.[0];
-      const home = comp?.competitors?.find((c) => c.homeAway === "home");
-      const away = comp?.competitors?.find((c) => c.homeAway === "away");
-      if (!home || !away) continue;
+        const rawState = ev.status?.type?.state ?? "pre";
+        const state: LiveMatchData["state"] =
+          rawState === "in" ? "Ongoing" : rawState === "post" ? "Completed" : "Upcoming";
 
-      const rawState = ev.status?.type?.state ?? "pre";
-      const state: LiveMatchData["state"] =
-        rawState === "in" ? "Ongoing" : rawState === "post" ? "Completed" : "Upcoming";
+        const kickoffDate = ev.date ? new Date(ev.date) : null;
+        const kickoffWib =
+          kickoffDate && !Number.isNaN(kickoffDate.getTime())
+            ? formatWibClock(kickoffDate)
+            : "00:00";
 
-      const kickoffDate = ev.date ? new Date(ev.date) : null;
-      const kickoffWib =
-        kickoffDate && !Number.isNaN(kickoffDate.getTime())
-          ? formatWibClock(kickoffDate)
-          : "00:00";
+        const detail = ev.status?.type?.shortDetail?.trim() ?? "";
+        const statusLabel =
+          state === "Ongoing"
+            ? detail.toUpperCase().includes("LIVE")
+              ? detail
+              : `${detail || "LIVE"} LIVE`.trim()
+            : state === "Completed"
+              ? detail || "FT"
+              : `${kickoffWib} WIB`;
 
-      const detail = ev.status?.type?.shortDetail?.trim() ?? "";
+        mapped.push({
+          id: ev.id ?? `espn-${mapped.length}`,
+          league: formatLeagueName(ev.season?.slug),
+          homeTeam: home.team?.shortDisplayName || home.team?.displayName || "Home",
+          homeShort: home.team?.abbreviation || "HOM",
+          homeScore: Number.parseInt(home.score ?? "0", 10) || 0,
+          awayTeam: away.team?.shortDisplayName || away.team?.displayName || "Away",
+          awayShort: away.team?.abbreviation || "AWY",
+          awayScore: Number.parseInt(away.score ?? "0", 10) || 0,
+          statusLabel,
+          state,
+          kickoffWib,
+        });
+      }
+
+      if (mapped.length > 0) {
+        const priority: Record<LiveMatchData["state"], number> = {
+          Ongoing: 0,
+          Upcoming: 1,
+          Completed: 2,
+        };
+        mapped.sort((a, b) => priority[a.state] - priority[b.state]);
+        return { matches: mapped.slice(0, 6), source: "espn" };
+      }
+    }
+
+    // Fallback: TheSportsDB free live/day feed
+    const todayStr = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "UTC",
+    }).format(new Date());
+    const tsdb = await fetchJsonWithTimeout<{
+      events?: Array<{
+        idEvent?: string;
+        strLeague?: string;
+        strHomeTeam?: string;
+        strAwayTeam?: string;
+        intHomeScore?: string | null;
+        intAwayScore?: string | null;
+        strStatus?: string | null;
+        strTimestamp?: string | null;
+        strTime?: string | null;
+      }>;
+    }>(`https://www.thesportsdb.com/api/v1/json/123/eventsday.php?d=${todayStr}&s=Soccer`);
+
+    const tsEvents = tsdb?.events ?? [];
+    if (tsEvents.length === 0) return null;
+
+    const mappedTs: LiveMatchData[] = tsEvents.slice(0, 6).map((ev, idx) => {
+      const rawStatus = (ev.strStatus ?? "NS").toUpperCase();
+      const isFinished = rawStatus === "FT" || rawStatus === "AET" || rawStatus === "PEN";
+      const isUpcoming = rawStatus === "NS" || rawStatus === "TBD" || rawStatus === "";
+      const state: LiveMatchData["state"] = isFinished
+        ? "Completed"
+        : isUpcoming
+          ? "Upcoming"
+          : "Ongoing";
+
+      let kickoffWib = "00:00";
+      if (ev.strTimestamp) {
+        const d = new Date(ev.strTimestamp);
+        if (!Number.isNaN(d.getTime())) kickoffWib = formatWibClock(d);
+      } else if (ev.strTime) {
+        kickoffWib = ev.strTime.slice(0, 5);
+      }
+
       const statusLabel =
         state === "Ongoing"
-          ? detail.toUpperCase().includes("LIVE")
-            ? detail
-            : `${detail || "LIVE"} LIVE`.trim()
+          ? `${ev.strStatus || "LIVE"} LIVE`
           : state === "Completed"
-            ? detail || "FT"
+            ? ev.strStatus || "FT"
             : `${kickoffWib} WIB`;
 
-      mapped.push({
-        id: ev.id ?? `espn-${mapped.length}`,
-        league: formatLeagueName(ev.season?.slug),
-        homeTeam: home.team?.shortDisplayName || home.team?.displayName || "Home",
-        homeShort: home.team?.abbreviation || "HOM",
-        homeScore: Number.parseInt(home.score ?? "0", 10) || 0,
-        awayTeam: away.team?.shortDisplayName || away.team?.displayName || "Away",
-        awayShort: away.team?.abbreviation || "AWY",
-        awayScore: Number.parseInt(away.score ?? "0", 10) || 0,
+      return {
+        id: ev.idEvent ?? `tsdb-${idx}`,
+        league: (ev.strLeague ?? "Sepak Bola").slice(0, 24),
+        homeTeam: ev.strHomeTeam ?? "Home",
+        homeShort: (ev.strHomeTeam ?? "HOM").slice(0, 3).toUpperCase(),
+        homeScore: Number.parseInt(ev.intHomeScore ?? "0", 10) || 0,
+        awayTeam: ev.strAwayTeam ?? "Away",
+        awayShort: (ev.strAwayTeam ?? "AWY").slice(0, 3).toUpperCase(),
+        awayScore: Number.parseInt(ev.intAwayScore ?? "0", 10) || 0,
         statusLabel,
         state,
         kickoffWib,
-      });
-    }
+      };
+    });
 
-    if (mapped.length === 0) return null;
-
-    const priority: Record<LiveMatchData["state"], number> = {
-      Ongoing: 0,
-      Upcoming: 1,
-      Completed: 2,
-    };
-    mapped.sort((a, b) => priority[a.state] - priority[b.state]);
-    return mapped.slice(0, 6);
+    return mappedTs.length > 0 ? { matches: mappedTs, source: "thesportsdb" } : null;
   });
 }
 
@@ -495,59 +582,82 @@ function formatRelativeIdTime(pubDateStr: string): string {
   return `${diffDays} hari lalu`;
 }
 
+function parseRssTrafficItems(
+  xml: string,
+  cityName: string,
+  prefix: string
+): TrafficIncident[] {
+  const itemRegex = /<item>([\s\S]*?)<\/item>/g;
+  const items: TrafficIncident[] = [];
+  let match: RegExpExecArray | null;
+
+  while ((match = itemRegex.exec(xml)) !== null && items.length < 5) {
+    const block = match[1];
+    const rawTitle = block.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? "";
+    const rawLink = block.match(/<link>([\s\S]*?)<\/link>/)?.[1] ?? "";
+    const rawPubDate = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/)?.[1] ?? "";
+
+    const fullTitle = decodeXmlEntities(rawTitle).trim();
+    if (!fullTitle) continue;
+    const cleanTitle = fullTitle.replace(/\s+-\s+[^-]+$/, "").trim() || fullTitle;
+    const lower = cleanTitle.toLowerCase();
+
+    const category: TrafficIncident["category"] =
+      lower.includes("banjir") || lower.includes("genangan") || lower.includes("hujan")
+        ? "banjir"
+        : lower.includes("demo") || lower.includes("aksi") || lower.includes("massa")
+          ? "aksi_massa"
+          : "lalu_lintas";
+
+    const label =
+      category === "banjir"
+        ? "Cuaca & Genangan"
+        : category === "aksi_massa"
+          ? "Aksi massa"
+          : "Lalu lintas";
+
+    items.push({
+      id: `${prefix}-${items.length + 1}`,
+      category,
+      label,
+      title: cleanTitle,
+      location: cityName,
+      timeLabel: formatRelativeIdTime(rawPubDate.trim()),
+      url: decodeXmlEntities(rawLink).trim() || undefined,
+    });
+  }
+  return items;
+}
+
 async function fetchGoogleTrafficIncidents(
   cityName: string
-): Promise<TrafficIncident[] | null> {
+): Promise<{ incidents: TrafficIncident[]; source: string } | null> {
   return withTtlCache(`traffic-rss:${cityName.toLowerCase()}`, 180_000, async () => {
-    const query = encodeURIComponent(
+    const googleQuery = encodeURIComponent(
       `(lalu lintas OR macet OR banjir OR rekayasa jalan) ${cityName} when:3d`
     );
-    const xml = await fetchTextWithTimeout(
-      `https://news.google.com/rss/search?q=${query}&hl=id&gl=ID&ceid=ID:id`
+    const googleXml = await fetchTextWithTimeout(
+      `https://news.google.com/rss/search?q=${googleQuery}&hl=id&gl=ID&ceid=ID:id`
     );
-    if (!xml) return null;
-
-    const itemRegex = /<item>([\s\S]*?)<\/item>/g;
-    const items: TrafficIncident[] = [];
-    let match: RegExpExecArray | null;
-
-    while ((match = itemRegex.exec(xml)) !== null && items.length < 5) {
-      const block = match[1];
-      const rawTitle = block.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? "";
-      const rawLink = block.match(/<link>([\s\S]*?)<\/link>/)?.[1] ?? "";
-      const rawPubDate = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/)?.[1] ?? "";
-
-      const fullTitle = decodeXmlEntities(rawTitle).trim();
-      if (!fullTitle) continue;
-      const cleanTitle = fullTitle.replace(/\s+-\s+[^-]+$/, "").trim() || fullTitle;
-      const lower = cleanTitle.toLowerCase();
-
-      const category: TrafficIncident["category"] =
-        lower.includes("banjir") || lower.includes("genangan") || lower.includes("hujan")
-          ? "banjir"
-          : lower.includes("demo") || lower.includes("aksi") || lower.includes("massa")
-            ? "aksi_massa"
-            : "lalu_lintas";
-
-      const label =
-        category === "banjir"
-          ? "Cuaca & Genangan"
-          : category === "aksi_massa"
-            ? "Aksi massa"
-            : "Lalu lintas";
-
-      items.push({
-        id: `gn-${items.length + 1}`,
-        category,
-        label,
-        title: cleanTitle,
-        location: cityName,
-        timeLabel: formatRelativeIdTime(rawPubDate.trim()),
-        url: decodeXmlEntities(rawLink).trim() || undefined,
-      });
+    if (googleXml && googleXml.includes("<item>")) {
+      const parsed = parseRssTrafficItems(googleXml, cityName, "gn");
+      if (parsed.length > 0) {
+        return { incidents: parsed, source: "google-news-rss" };
+      }
     }
 
-    return items.length > 0 ? items : null;
+    const bingQuery = encodeURIComponent(`lalu lintas ${cityName}`);
+    const bingXml = await fetchTextWithTimeout(
+      `https://www.bing.com/news/search?q=${bingQuery}&format=rss&mkt=id-ID`
+    );
+    if (bingXml && bingXml.includes("<item>")) {
+      const parsed = parseRssTrafficItems(bingXml, cityName, "bn");
+      if (parsed.length > 0) {
+        return { incidents: parsed, source: "bing-news-rss" };
+      }
+    }
+
+    return null;
   });
 }
 
@@ -560,7 +670,7 @@ export async function getRealtimeLivingAssistancePayload(
     incidents: TrafficIncident[];
   }
 ) {
-  const [weatherPatch, prayerTimes, gold, matches, incidents] = await Promise.all([
+  const [weatherPatch, prayerTimes, gold, matchesRes, trafficRes] = await Promise.all([
     fetchCityWeatherAndAqi(basePayload.city),
     fetchCityPrayerTimes(basePayload.city),
     fetchRealtimeGold(),
@@ -578,8 +688,15 @@ export async function getRealtimeLivingAssistancePayload(
     city: liveCity,
     cities: basePayload.cities.map((c) => (c.slug === liveCity.slug ? liveCity : c)),
     gold: gold ?? basePayload.gold,
-    matches: matches ?? basePayload.matches,
-    incidents: incidents ?? basePayload.incidents,
+    matches: matchesRes?.matches ?? basePayload.matches,
+    incidents: trafficRes?.incidents ?? basePayload.incidents,
     realtimeUpdatedAt: formatWibClock(new Date()),
+    sources: {
+      weather: weatherPatch?.weatherTempC !== undefined ? "live" : "fallback",
+      prayer: prayerTimes ? "aladhan-kemenag" : "fallback",
+      gold: gold ? "live" : "fallback",
+      matches: matchesRes?.source ?? "fallback",
+      traffic: trafficRes?.source ?? "fallback",
+    },
   };
 }
