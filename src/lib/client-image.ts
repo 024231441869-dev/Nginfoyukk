@@ -106,51 +106,6 @@ async function parseJsonSafe<T>(res: Response): Promise<T> {
   }
 }
 
-export function formatDurationSeconds(totalSeconds: number): string {
-  if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) return "00:00";
-  const rounded = Math.round(totalSeconds);
-  const hours = Math.floor(rounded / 3600);
-  const minutes = Math.floor((rounded % 3600) / 60);
-  const seconds = rounded % 60;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`;
-}
-
-/**
- * Reads the duration of a local video File using an offscreen `<video>` element.
- * Returns a formatted string (`MM:SS` or `H:MM:SS`), or `null` if unavailable.
- */
-export function readVideoDurationLabel(file: File): Promise<string | null> {
-  if (typeof document === "undefined") return Promise.resolve(null);
-  return new Promise((resolve) => {
-    const url = URL.createObjectURL(file);
-    const video = document.createElement("video");
-    let settled = false;
-    const finish = (val: string | null) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      video.removeAttribute("src");
-      video.load();
-      URL.revokeObjectURL(url);
-      resolve(val);
-    };
-
-    const timer = setTimeout(() => finish(null), 5000);
-    video.preload = "metadata";
-    video.muted = true;
-    video.onloadedmetadata = () => {
-      if (Number.isFinite(video.duration) && video.duration > 0) {
-        finish(formatDurationSeconds(video.duration));
-      } else {
-        finish(null);
-      }
-    };
-    video.onerror = () => finish(null);
-    video.src = url;
-  });
-}
-
 export async function uploadAdminAssetFile(
   file: File,
   customName?: string,
