@@ -1,0 +1,127 @@
+/* Hallmark · shape: kept (Kompas 10-col grid) · genre: editorial · theme: Grid (by request) · redesign: restyle · modes: light+dark
+ * hero: settled · nav: kept (sticky dark header + channel strip) · footer: kept · imagery: curated local Wikimedia Commons photos · signature: Swiss Grid ultramarine field and vermilion mark over crisp Radio Canada typography
+ * axes: light/grotesk-sans/cool · posture: full-palette · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H5 E5 S4 R4 V4 · weakest: S, adapted Grid palette onto existing multi-column news layout while converting all colors into OKLCH light+dark tokens and eliminating template tells */
+@import "tailwindcss";
+@import "./tokens.css";
+@import "./base.css" layer(base);
+
+.warta-container {
+  width: 100%;
+  max-width: var(--container);
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: var(--gutter);
+  padding-right: var(--gutter);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* 10-column desktop editorial grid (70% Main + 30% Sticky Rail) */
+.warta-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-lg);
+}
+
+@media (min-width: 1024px) {
+  .warta-main-grid {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+    gap: var(--gap-columns);
+  }
+}
+
+/* Inner Article Detail grid (92px Sticky Reaction Tower + Reading Prose) */
+.warta-article-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+}
+
+@media (min-width: 768px) {
+  .warta-article-grid {
+    grid-template-columns: 116px minmax(0, 1fr);
+    gap: var(--space-lg);
+  }
+}
+
+/* Swiss Grid editorial section rule: 1px hairline with 2px ultramarine marker */
+.section-heading-rule {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+  padding-bottom: var(--space-xs);
+  margin-bottom: var(--space-md);
+}
+
+.section-heading-title {
+  position: relative;
+  font-size: var(--text-section);
+  font-weight: var(--display-weight);
+  line-height: 1.15;
+  color: var(--color-ink);
+}
+
+.section-heading-title::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: calc(-1 * (var(--space-xs) + var(--rule-hair)));
+  width: 44px;
+  height: var(--rule-strong);
+  background-color: var(--color-accent);
+}
+
+.hero-scrim-frame {
+  position: relative;
+}
+
+.hero-scrim-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    to top,
+    var(--color-scrim-strong) 0%,
+    var(--color-scrim-mid) 45%,
+    transparent 100%
+  );
+}
+
+.field-banner-bg {
+  background-color: var(--color-field);
+}
+
+@keyframes nginfoyuk-load-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(65%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.nginfoyuk-loader-bar {
+  animation: nginfoyuk-load-sweep 1.1s var(--ease-in-out) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nginfoyuk-loader-bar {
+    animation: none;
+    transform: translateX(0);
+    width: 100%;
+  }
+}

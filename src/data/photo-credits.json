@@ -1,0 +1,292 @@
+[
+  {
+    "key": "nasional-transit",
+    "src": "/images/editorial/nasional-transit.jpg",
+    "author": "Basile Morin",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Gyedong-gil_street_with_climbing_plants_at_golden_hour_in_Seoul_South_Korea.jpg",
+    "creditText": "Basile Morin (CC BY-SA 4.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 640
+  },
+  {
+    "key": "megapolitan-skyline",
+    "src": "/images/editorial/megapolitan-skyline.jpg",
+    "author": "Petar Milošević",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Ada_Bridge_pylon_(Sava_river,_Belgrade).jpg",
+    "creditText": "Petar Milošević (CC BY-SA 4.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 640
+  },
+  {
+    "key": "tekno-chip",
+    "src": "/images/editorial/tekno-chip.jpg",
+    "author": "NOIRLab/NSF/AURA/T. Slovinský",
+    "license": "CC BY 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:NOIRLab_HQ_Server_Racks_(6V6A0395-CC).jpg",
+    "creditText": "NOIRLab/NSF/AURA/T. Slovinský (CC BY 4.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 640
+  },
+  {
+    "key": "tekno-device",
+    "src": "/images/editorial/tekno-device.jpg",
+    "author": "Christopher Bowns",
+    "license": "CC BY-SA 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Virginia_Tech_-_data_center.jpg",
+    "creditText": "Christopher Bowns (CC BY-SA 2.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 640
+  },
+  {
+    "key": "bola-match",
+    "src": "/images/editorial/bola-match.jpg",
+    "author": "Biso",
+    "license": "CC BY 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Football_ultras.jpg",
+    "creditText": "Biso (CC BY 4.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 640
+  },
+  {
+    "key": "bola-track",
+    "src": "/images/editorial/bola-track.jpg",
+    "author": "This Photo was taken by Wolfgang Moroder. Feel free to use my photos, but please",
+    "license": "CC BY-SA 3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Groomed_skirun_from_Seceda_Val_Gardena.jpg",
+    "creditText": "This Photo was taken by Wolfgang Moroder. Feel free to use my photos, but please (CC BY-SA 3.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 640
+  },
+  {
+    "key": "money-finance",
+    "src": "/images/editorial/money-finance.jpg",
+    "author": "Afsalgado",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:1_Mercado_do_Bolh%C3%A3o.jpg",
+    "creditText": "Afsalgado (CC BY-SA 4.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 640
+  },
+  {
+    "key": "otomotif-road",
+    "src": "/images/editorial/otomotif-road.jpg",
+    "author": "Dllu",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Crosswalk_of_Market_at_Third,_San_Francisco.jpg",
+    "creditText": "Dllu (CC BY-SA 4.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 640
+  },
+  {
+    "key": "edukasi-library",
+    "src": "/images/editorial/edukasi-library.jpg",
+    "author": "Guywelch2000",
+    "license": "CC BY 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Suzzallo_Reading_Room_University_of_Washington_restoration_Seattle_Washington_2026.jpg",
+    "creditText": "Guywelch2000 (CC BY 4.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 640
+  },
+  {
+    "key": "lestari-green",
+    "src": "/images/editorial/lestari-green.jpg",
+    "author": "Jörg Braukmann",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Erntezeit_auf_dem_D%C3%A4nischen_Wohld.jpg",
+    "creditText": "Jörg Braukmann (CC BY-SA 4.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 640
+  },
+  {
+    "key": "travel-mountain",
+    "src": "/images/editorial/travel-mountain.jpg",
+    "author": "Bahnfrend",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Re_460_058-1_%2B_IC_2000_St._Gallen,_2014_(1).JPG",
+    "creditText": "Bahnfrend (CC BY-SA 4.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 640
+  },
+  {
+    "key": "food-coffee",
+    "src": "/images/editorial/food-coffee.jpg",
+    "author": "ermell",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:China-Beijing-pancakemaker-1230619.jpg",
+    "creditText": "ermell (CC BY-SA 4.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 640
+  },
+  {
+    "key": "sains-space",
+    "src": "/images/editorial/sains-space.jpg",
+    "author": "Palonitor",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Kom%C3%A9ta_C-2020_F3_(NEOWISE).jpg",
+    "creditText": "Palonitor (CC BY-SA 4.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 640
+  },
+  {
+    "key": "lifestyle-health",
+    "src": "/images/editorial/lifestyle-health.jpg",
+    "author": "Alex Proimos",
+    "license": "CC BY 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:The_Stethoscope,_Peru.jpg",
+    "creditText": "Alex Proimos (CC BY 2.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 640
+  },
+  {
+    "key": "properti-housing",
+    "src": "/images/editorial/properti-housing.jpg",
+    "author": "Diego Delso",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Mercado_Central,_Valencia,_Espa%C3%B1a,_2014-06-30,_DD_116.JPG",
+    "creditText": "Diego Delso (CC BY-SA 4.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 640
+  },
+  {
+    "key": "event-crowd",
+    "src": "/images/editorial/event-crowd.jpg",
+    "author": "PinkBeachPlanet",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Beach-Please-2022-crowd-stage-lights-night-performance.jpg",
+    "creditText": "PinkBeachPlanet (CC BY-SA 4.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 640
+  },
+  {
+    "key": "kolom-desk",
+    "src": "/images/editorial/kolom-desk.jpg",
+    "author": "Maja1407",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Grn%C4%8Darska_radionica.jpg",
+    "creditText": "Maja1407 (CC BY-SA 4.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 640
+  },
+  {
+    "key": "regional-market",
+    "src": "/images/editorial/regional-market.jpg",
+    "author": "ArildV",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Newlyn_old_harbour_pier_July_2026_01.jpg",
+    "creditText": "ArildV (CC BY-SA 4.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 640
+  },
+  {
+    "key": "global-port",
+    "src": "/images/editorial/global-port.jpg",
+    "author": "Rhododendrites",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Steam_stacks_at_Broadway_and_Dey_(91441).jpg",
+    "creditText": "Rhododendrites (CC BY-SA 4.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 640
+  },
+  {
+    "key": "clip-vertical-1",
+    "src": "/images/editorial/clip-vertical-1.jpg",
+    "author": "OleNeitzel",
+    "license": "CC BY 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Alley_in_Gamla_Stan,_Stockholm.jpg",
+    "creditText": "OleNeitzel (CC BY 4.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 1200
+  },
+  {
+    "key": "clip-vertical-2",
+    "src": "/images/editorial/clip-vertical-2.jpg",
+    "author": "Jakub Hałun",
+    "license": "CC BY 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Tram_28_at_Largo_de_Santa_Luzia_in_Lisbon,_20250606_1958_0419.jpg",
+    "creditText": "Jakub Hałun (CC BY 4.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 1200
+  },
+  {
+    "key": "clip-vertical-3",
+    "src": "/images/editorial/clip-vertical-3.jpg",
+    "author": "Shixart1985",
+    "license": "CC BY 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Espresso_coffee_pouring_from_retro_espresso_machine.jpg",
+    "creditText": "Shixart1985 (CC BY 2.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 1200
+  },
+  {
+    "key": "umkm-craft",
+    "src": "/images/editorial/umkm-craft.jpg",
+    "author": "Rhododendrites",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Brooklyn_Glass_(32606)a.jpg",
+    "creditText": "Rhododendrites (CC BY-SA 4.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 640
+  },
+  {
+    "key": "homey-interior",
+    "src": "/images/editorial/homey-interior.jpg",
+    "author": "北京驱动文化传媒有限公司",
+    "license": "CC BY-SA 3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Tianjin_Grand_Theater_Concert_Hall.jpg",
+    "creditText": "北京驱动文化传媒有限公司 (CC BY-SA 3.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 640
+  },
+  {
+    "key": "hype-stage",
+    "src": "/images/editorial/hype-stage.jpg",
+    "author": "Enel Lepik",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Ansambel_SkaMeika%C2%B4.jpg",
+    "creditText": "Enel Lepik (CC BY-SA 4.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 640
+  },
+  {
+    "key": "podcast-studio",
+    "src": "/images/editorial/podcast-studio.jpg",
+    "author": "PXHere Contributor",
+    "license": "CC0",
+    "page": "https://commons.wikimedia.org/wiki/File:Behringer_X32_Digital_Mixer_in_operation_-_angled_(2017-07-21_17.23.52_@pxhere_174508).jpg",
+    "creditText": "PXHere Contributor (CC0, Wikimedia Commons)",
+    "width": 960,
+    "height": 640
+  },
+  {
+    "key": "clip-vertical-4",
+    "src": "/images/editorial/clip-vertical-4.jpg",
+    "author": "Radomianin",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Man_at_Dundas_subway_station,_Toronto,_2008-05-06.jpg",
+    "creditText": "Radomianin (CC BY-SA 4.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 1200
+  },
+  {
+    "key": "clip-vertical-5",
+    "src": "/images/editorial/clip-vertical-5.jpg",
+    "author": "Sanjoykumar99",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Flowerman.jpg",
+    "creditText": "Sanjoykumar99 (CC BY-SA 4.0, Wikimedia Commons)",
+    "width": 960,
+    "height": 1200
+  },
+  {
+    "key": "clip-vertical-6",
+    "src": "/images/editorial/clip-vertical-6.jpg",
+    "author": "Wilfredor",
+    "license": "CC0",
+    "page": "https://commons.wikimedia.org/wiki/File:Visitors_of_Louvre_and_Nike_of_Samothrace.jpg",
+    "creditText": "Wilfredor (CC0, Wikimedia Commons)",
+    "width": 960,
+    "height": 1200
+  }
+]
