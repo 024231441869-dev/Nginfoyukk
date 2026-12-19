@@ -208,30 +208,10 @@ export function KlipTrendingSlider({ clips }: { clips: ShortClipItem[] }) {
                 </>
               )}
             </div>
-            <div className="p-4 space-y-2">
+            <div className="p-4">
               <h3 className="text-base font-bold leading-snug text-masthead-ink">
                 {activeClip.title}
               </h3>
-              <p className="text-xs text-masthead-muted">{activeClip.description}</p>
-              <span className="block text-xs font-medium text-accent-2">
-                {activeClip.channelName}, {activeClip.viewsLabel} tayangan
-              </span>
-              <div className="pt-2 flex gap-2">
-                <Link
-                  href={activeClip.relatedArticleUrl}
-                  onClick={() => setActiveClip(null)}
-                  className="flex-1 rounded-ui bg-accent py-2 text-center text-xs font-bold text-accent-ink hover:opacity-90 whitespace-nowrap"
-                >
-                  Baca berita lengkap
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => setActiveClip(null)}
-                  className="rounded-ui border border-masthead-rule px-3 py-2 text-xs text-masthead-ink hover:bg-masthead-2 cursor-pointer"
-                >
-                  Tutup
-                </button>
-              </div>
             </div>
           </div>
         </div>
